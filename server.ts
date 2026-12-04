@@ -369,6 +369,13 @@ function formatUpstreamError(err: unknown): { status: number; message: string } 
         "The server diagnostic API key is missing or invalid. Please verify GEMINI_API_KEY in Settings > Secrets.",
     };
   }
+  if (raw.includes("User location is not supported") || raw.includes("FAILED_PRECONDITION")) {
+    return {
+      status: 400,
+      message:
+        "The server's hosting region is not supported for Gemini API free-tier requests. Redeploy your service in a supported US region (such as Oregon or Ohio) or enable billing on your API key in Google AI Studio.",
+    };
+  }
   if (isTransientServiceError(err)) {
     return {
       status: 429,
