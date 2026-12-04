@@ -293,11 +293,10 @@ function isHealthyDisease(diseaseName: string): boolean {
 }
 
 function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error(
-      "GEMINI_API_KEY is not configured. Add it in Settings > Secrets to enable leaf diagnostics."
-    );
+  const rawKey = (process.env.GEMINI_API_KEY || "").trim();
+  const apiKey = rawKey.replace(/^["']|["']$/g, "").trim();
+  if (!apiKey || apiKey === "MY_GEMINI_API_KEY") {
+    throw new Error("MISSING_GEMINI_API_KEY");
   }
   return new GoogleGenAI({
     apiKey,
@@ -362,11 +361,25 @@ function isTransientServiceError(err: unknown): boolean {
 
 function formatUpstreamError(err: unknown): { status: number; message: string } {
   const raw = err instanceof Error ? err.message : String(err ?? "");
-  if (raw.includes("GEMINI_API_KEY") || raw.includes("API_KEY_INVALID") || raw.includes("PERMISSION_DENIED")) {
+  if (raw.includes("MISSING_GEMINI_API_KEY")) {
     return {
       status: 500,
       message:
-        "The server diagnostic API key is missing or invalid. Please verify GEMINI_API_KEY in Settings > Secrets.",
+        "GEMINI_API_KEY is not set on the server. Add it in Render Environment Variables (or AI Studio Settings > Secrets) and redeploy/restart.",
+    };
+  }
+  if (raw.includes("API_KEY_INVALID")) {
+    return {
+      status: 500,
+      message:
+        "The configured GEMINI_API_KEY was rejected as invalid. Check that you copied a valid Gemini API key without extra spaces or quotes.",
+    };
+  }
+  if (raw.includes("PERMISSION_DENIED")) {
+    return {
+      status: 500,
+      message:
+        "GEMINI_API_KEY permission was denied. Ensure the Generative Language API is enabled and the key has no browser/HTTP-referrer restrictions.",
     };
   }
   if (raw.includes("User location is not supported") || raw.includes("FAILED_PRECONDITION")) {
